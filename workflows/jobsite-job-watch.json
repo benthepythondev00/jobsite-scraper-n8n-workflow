@@ -1,0 +1,359 @@
+{
+  "name": "Watch Jobsite UK jobs with Slack and Google Sheets",
+  "nodes": [
+    {
+      "name": "Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -320
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 400,
+        "content": "## Daily Jobsite UK job watch\n\nRuns the [Jobsite Scraper](https://apify.com/benthepythondev/jobsite-scraper) Actor on a schedule, parses UK salary text into numbers, removes jobs already seen in the last 30 days, and sends new roles to Slack plus Google Sheets rows.\n\n**Who it is for:** UK recruiters, job seekers, sales and market-research teams watching which companies hire and at what pay.\n\n**How it works:** set a keyword and location (or paste search URLs), attach an Apify token, run once, then activate the schedule. Dedupe state lives in n8n workflow static data, so no database is needed.\n\n**Requirements:** an Apify API token in a Header Auth credential named `Authorization: Bearer YOUR_APIFY_TOKEN`. Replace the Slack webhook and Google Sheet ID before activating.\n\nCosts come from Apify pay-per-event pricing on the Actor page. On 17 December 2026 the Store listed the Actor from $2.40 per 1,000 results, and the Free plan charged $0.00005 per run start plus $0.003 per saved job; the live 5-job run cost about $0.00124 in platform and proxy usage plus event charges. The Actor uses an Apify Residential GB proxy by default because Jobsite returns HTTP 403 to plain clients."
+      }
+    },
+    {
+      "name": "Configure watch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -140,
+        -280
+      ],
+      "parameters": {
+        "width": 350,
+        "height": 250,
+        "content": "### 1. Configure watch\nEdit **Set watch settings**. `keyword` and `location` build a Jobsite search URL; `searchUrls` accepts comma-separated Jobsite search URLs (the Actor runs both when both are set). `maxResults` caps each run (1 to 2000). `titleFilter`, `locationFilter`, `excludeKeyword`, `workFromHomeOnly` and `minSalary` filter rows locally after the Actor returns. `stateDays` keeps seen job IDs from repeating (default 30)."
+      }
+    },
+    {
+      "name": "Daily schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -440,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Set watch settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -180,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "js0000000001",
+              "name": "keyword",
+              "value": "python",
+              "type": "string"
+            },
+            {
+              "id": "js0000000002",
+              "name": "location",
+              "value": "London",
+              "type": "string"
+            },
+            {
+              "id": "js0000000003",
+              "name": "searchUrls",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "js0000000004",
+              "name": "domain",
+              "value": "www.jobsite.co.uk",
+              "type": "string"
+            },
+            {
+              "id": "js0000000005",
+              "name": "maxResults",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "js0000000006",
+              "name": "useResidentialProxy",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "js0000000007",
+              "name": "proxyCountry",
+              "value": "GB",
+              "type": "string"
+            },
+            {
+              "id": "js0000000008",
+              "name": "titleFilter",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "js0000000009",
+              "name": "locationFilter",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "js0000000010",
+              "name": "excludeKeyword",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "js0000000011",
+              "name": "workFromHomeOnly",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "js0000000012",
+              "name": "minSalary",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "js0000000013",
+              "name": "stateDays",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "js0000000014",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOUR/WEBHOOK",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Authorize Apify",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        100,
+        -280
+      ],
+      "parameters": {
+        "width": 340,
+        "height": 190,
+        "content": "### 2. Authorize Apify\nCreate an **HTTP Request** credential of type **Header Auth** with header name `Authorization` and value `Bearer YOUR_APIFY_TOKEN` (the full header looks like `Authorization: Bearer YOUR_APIFY_TOKEN`). Select it on **Run Jobsite Scraper**. Never paste a token into the workflow JSON."
+      }
+    },
+    {
+      "name": "Run Jobsite Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        80,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/benthepythondev~jobsite-scraper/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ searchUrls: String($json.searchUrls || '').split(/[,\\n]/).map((s) => s.trim()).filter(Boolean), keyword: $json.keyword || '', location: $json.location || '', domain: $json.domain || 'www.jobsite.co.uk', useResidentialProxy: $json.useResidentialProxy !== false, proxyCountry: $json.proxyCountry || 'GB', maxResults: Math.max(1, Math.min(2000, Math.trunc(Number($json.maxResults) || 10))) }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "name": "Keep only new jobs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        340,
+        -280
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 250,
+        "content": "### 3. Keep only new jobs\nThe Code node removes the Actor `no_results` marker, normalizes each listing, parses salary text into `salary_min`, `salary_max`, `salary_period`, `salary_currency` and annualized GBP estimates (220 working days a year, 1760 hours), applies the local filters and skips job IDs seen in the last `stateDays` days. It returns no items when nothing is new, so Slack and Sheets are skipped."
+      }
+    },
+    {
+      "name": "Filter new jobs and build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const settings = $('Set watch settings').first().json;\nconst input = $input.all().map((item) => item.json);\nconst rows = [];\nfor (const entry of input) {\n  if (Array.isArray(entry)) {\n    for (const row of entry) rows.push(row);\n  } else if (entry && Array.isArray(entry.items)) {\n    for (const row of entry.items) rows.push(row);\n  } else if (entry && Array.isArray(entry.data)) {\n    for (const row of entry.data) rows.push(row);\n  } else if (entry && typeof entry === 'object') {\n    rows.push(entry);\n  }\n}\nconst clean = (value) => value === null || value === undefined ? '' : String(value).trim();\nconst splitList = (value) => String(value || '').split(',').map((part) => part.trim()).filter(Boolean);\nconst ACTOR_URL = 'https://apify.com/benthepythondev/jobsite-scraper';\nconst ANNUAL_FACTORS = { year: 1, month: 12, week: 52, day: 220, hour: 1760 };\nconst parseSalary = (raw) => {\n  const text = clean(raw);\n  const out = { salary_min: null, salary_max: null, salary_period: '', salary_currency: '', salary_annual_min: null, salary_annual_max: null };\n  if (!text || !/\\d/.test(text)) return out;\n  const normalised = text.replace(/[\\u2013\\u2014]/g, '-');\n  const low = normalised.toLowerCase();\n  let currency = '';\n  if (normalised.includes('£') || /\\bgbp\\b/.test(low)) currency = 'GBP';\n  else if (normalised.includes('$') || /\\busd\\b/.test(low)) currency = 'USD';\n  else if (normalised.includes('€') || /\\beur\\b/.test(low)) currency = 'EUR';\n  let period = 'year';\n  if (/\\bper\\s*day\\b|\\/\\s*day\\b|\\ba\\s*day\\b|\\bdaily\\b|\\bday\\s*rate\\b/.test(low)) period = 'day';\n  else if (/\\bper\\s*annum\\b|\\bper\\s*year\\b|\\/\\s*year\\b|\\ba\\s*year\\b|\\bannum\\b|\\byearly\\b|\\bannual(?:ly)?\\b/.test(low)) period = 'year';\n  else if (/\\bper\\s*hour\\b|\\/\\s*hour\\b|\\ban?\\s*hour\\b|\\bhourly\\b/.test(low)) period = 'hour';\n  else if (/\\bper\\s*month\\b|\\/\\s*month\\b|\\ba\\s*month\\b|\\bmonthly\\b/.test(low)) period = 'month';\n  else if (/\\bper\\s*week\\b|\\/\\s*week\\b|\\ba\\s*week\\b|\\bweekly\\b/.test(low)) period = 'week';\n  const amount = (numberText, thousands) => {\n    const value = Number(String(numberText).replace(/,/g, ''));\n    if (!Number.isFinite(value)) return null;\n    return Math.round(thousands ? value * 1000 : value);\n  };\n  const range = low.match(/(?:(?:from|between)\\s+)?(?:£|\\$|€|gbp|usd|eur)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?\\s*(?:-|to)\\s*(?:£|\\$|€|gbp|usd|eur)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?/);\n  let lowValue = null;\n  let highValue = null;\n  if (range) {\n    lowValue = amount(range[1], range[2]);\n    highValue = amount(range[3], range[4]);\n    if (range[2] && !range[4] && highValue !== null && highValue < 1000) highValue *= 1000;\n  } else {\n    const single = low.match(/(?:(up\\s*to|from|around|circa|approx(?:\\.|imately)?)\\s+)?(?:£|\\$|€|gbp|usd|eur)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?/);\n    if (single) {\n      const value = amount(single[2], single[3]);\n      const prefix = (single[1] || '').trim().toLowerCase();\n      if (prefix.startsWith('up')) { lowValue = null; highValue = value; }\n      else if (prefix.startsWith('from')) { lowValue = value; highValue = null; }\n      else { lowValue = value; highValue = value; }\n    }\n  }\n  const factor = ANNUAL_FACTORS[period] || 1;\n  out.salary_min = lowValue;\n  out.salary_max = highValue;\n  out.salary_period = (lowValue !== null || highValue !== null) ? period : '';\n  out.salary_currency = currency;\n  out.salary_annual_min = lowValue === null ? null : Math.round(lowValue * factor);\n  out.salary_annual_max = highValue === null ? null : Math.round(highValue * factor);\n  return out;\n};\nconst normalize = (row) => {\n  const posted = clean(row.posted);\n  const salary = parseSalary(row.salary);\n  return {\n    job_id: clean(row.job_id) || clean(row.url) || clean(row.title),\n    title: clean(row.title) || 'Untitled job',\n    company: clean(row.company),\n    location: clean(row.location),\n    url: clean(row.url),\n    posted,\n    posted_date: /^\\d{4}-\\d{2}-\\d{2}/.test(posted) ? posted.slice(0, 10) : '',\n    work_from_home: row.work_from_home === true || String(row.work_from_home).toLowerCase() === 'true',\n    salary: clean(row.salary),\n    salary_min: salary.salary_min,\n    salary_max: salary.salary_max,\n    salary_period: salary.salary_period,\n    salary_currency: salary.salary_currency,\n    salary_annual_min: salary.salary_annual_min,\n    salary_annual_max: salary.salary_annual_max,\n    company_logo: clean(row.company_logo),\n    company_url: clean(row.company_url),\n    search: clean(row.search),\n    source: 'jobsite',\n  };\n};\nconst postedTime = (value) => {\n  const parsed = Date.parse(clean(value));\n  return Number.isFinite(parsed) ? parsed : 0;\n};\nconst titleFilter = clean(settings.titleFilter).toLowerCase();\nconst locationFilter = clean(settings.locationFilter).toLowerCase();\nconst excludes = splitList(settings.excludeKeyword).map((term) => term.toLowerCase());\nconst remoteOnly = settings.workFromHomeOnly === true || String(settings.workFromHomeOnly).toLowerCase() === 'true';\nconst salaryFloor = Math.max(0, Number(settings.minSalary) || 0);\nconst candidates = [];\nconst seenThisRun = new Set();\nfor (const row of rows) {\n  if (!row || typeof row !== 'object' || row.status === 'no_results') continue;\n  if (!(row.job_id || row.url || row.title)) continue;\n  const job = normalize(row);\n  const key = job.job_id.toLowerCase();\n  if (!key || seenThisRun.has(key)) continue;\n  seenThisRun.add(key);\n  if (titleFilter && !job.title.toLowerCase().includes(titleFilter)) continue;\n  if (locationFilter && !job.location.toLowerCase().includes(locationFilter)) continue;\n  if (remoteOnly && !job.work_from_home) continue;\n  if (excludes.length) {\n    const haystack = `${job.title} ${job.company} ${job.location}`.toLowerCase();\n    if (excludes.some((term) => haystack.includes(term))) continue;\n  }\n  if (salaryFloor > 0) {\n    const top = job.salary_annual_max !== null ? job.salary_annual_max : job.salary_annual_min;\n    if (top === null || top < salaryFloor) continue;\n  }\n  candidates.push(job);\n}\ncandidates.sort((a, b) => {\n  const byPosted = postedTime(b.posted) - postedTime(a.posted);\n  if (byPosted !== 0) return byPosted;\n  const at = a.title.toLowerCase();\n  const bt = b.title.toLowerCase();\n  if (at !== bt) return at < bt ? -1 : 1;\n  if (a.job_id !== b.job_id) return a.job_id < b.job_id ? -1 : 1;\n  return 0;\n});\nconst staticData = $getWorkflowStaticData('global');\nconst stateDays = Math.max(1, Math.min(3650, Math.trunc(Number(settings.stateDays) || 30)));\nconst cutoff = Date.now() - stateDays * 24 * 60 * 60 * 1000;\nconst rawSeen = staticData.jobsiteJobsSeen && typeof staticData.jobsiteJobsSeen === 'object' ? staticData.jobsiteJobsSeen : {};\nconst seen = {};\nfor (const [key, value] of Object.entries(rawSeen)) {\n  const ts = Number(value);\n  if (Number.isFinite(ts) && ts >= cutoff) seen[key] = ts;\n}\nconst fresh = [];\nfor (const job of candidates) {\n  const key = job.job_id.toLowerCase();\n  if (Object.prototype.hasOwnProperty.call(seen, key)) continue;\n  seen[key] = Date.now();\n  fresh.push(job);\n}\nstaticData.jobsiteJobsSeen = seen;\nif (!fresh.length) return [];\nconst plural = fresh.length === 1 ? 'job' : 'jobs';\nconst lines = fresh.map((job, index) => {\n  const meta = [job.company, job.location, job.salary, job.work_from_home ? 'Remote' : ''].filter(Boolean).join(' | ');\n  return `${index + 1}. ${job.title}\\n${meta}\\n${job.url}`;\n});\nconst subject = `Jobsite jobs: ${fresh.length} new ${plural}`;\nconst digest = `${subject}\\n\\n${lines.join('\\n\\n')}\\n\\nPowered by ${ACTOR_URL}`;\nreturn [{ json: { count: fresh.length, subject, digest, slackWebhookUrl: settings.slackWebhookUrl, jobs: fresh } }];"
+      }
+    },
+    {
+      "name": "Send Slack digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": {{ JSON.stringify($json.subject + '\\n\\n' + $json.digest) }}\n}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "name": "Split job rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        660,
+        120
+      ],
+      "parameters": {
+        "fieldToSplitOut": "jobs",
+        "options": {}
+      }
+    },
+    {
+      "name": "Append to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        940,
+        120
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Jobsite Jobs"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Deliver the digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        240
+      ],
+      "parameters": {
+        "width": 460,
+        "height": 150,
+        "content": "### 4. Deliver the digest\nReplace the Slack webhook URL in **Set watch settings** and the Google Sheet ID on **Append to Google Sheets**. Both destinations receive the same new job rows; disable either node if you only need one. Each digest ends with a link to the [Jobsite Scraper](https://apify.com/benthepythondev/jobsite-scraper) Actor."
+      }
+    }
+  ],
+  "connections": {
+    "Daily schedule": {
+      "main": [
+        [
+          {
+            "node": "Set watch settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set watch settings": {
+      "main": [
+        [
+          {
+            "node": "Run Jobsite Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Jobsite Scraper": {
+      "main": [
+        [
+          {
+            "node": "Filter new jobs and build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter new jobs and build digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack digest",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split job rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split job rows": {
+      "main": [
+        [
+          {
+            "node": "Append to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "active": false,
+  "versionId": "jobsite-job-watch-v1"
+}

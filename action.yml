@@ -1,0 +1,96 @@
+name: Jobsite Scraper
+description: Run the Jobsite Scraper Apify Actor, parse UK salary text and save new UK job rows plus a plain-text digest ready for Slack or email.
+author: benthepythondev
+branding:
+  icon: briefcase
+  color: blue
+inputs:
+  apify_token:
+    description: Apify API token with permission to run Actors.
+    required: true
+  keyword:
+    description: Job title, skill or role keyword passed to the Actor, such as "python" or "data analyst".
+    required: false
+    default: python
+  location:
+    description: Optional UK city or region combined with keyword, such as "London" or "Manchester".
+    required: false
+    default: London
+  search_urls:
+    description: Optional comma-separated Jobsite.co.uk search URLs, used in addition to keyword and location when set.
+    required: false
+    default: ''
+  domain:
+    description: Jobsite domain for keyword searches.
+    required: false
+    default: www.jobsite.co.uk
+  max_results:
+    description: Maximum jobs returned by the Actor (1 to 2000).
+    required: false
+    default: '10'
+  title_filter:
+    description: Optional local include filter matched against the job title, case-insensitive.
+    required: false
+    default: ''
+  location_filter:
+    description: Optional local include filter matched against the job location, case-insensitive.
+    required: false
+    default: ''
+  exclude_keyword:
+    description: Optional comma-separated local exclude filter matched against title, company and location.
+    required: false
+    default: ''
+  work_from_home_only:
+    description: Set true to keep only listings flagged work from home or remote.
+    required: false
+    default: 'false'
+  min_salary:
+    description: Optional minimum annual salary in GBP. Compares the annualized salary maximum and drops rows with no numeric salary.
+    required: false
+    default: '0'
+  state_days:
+    description: Days to keep seen job IDs so later runs report only new jobs (1 to 3650).
+    required: false
+    default: '30'
+  state_file:
+    description: JSON file storing seen job IDs so later runs report only new jobs. Leave empty to report every returned job.
+    required: false
+    default: jobsite-jobs-state.json
+  output_path:
+    description: File path for the JSON array of new normalized job rows.
+    required: false
+    default: jobsite-jobs.json
+outputs:
+  count:
+    description: Number of new job rows returned.
+    value: ${{ steps.run.outputs.count }}
+  digest:
+    description: Plain-text digest of the new jobs, ready for Slack or email.
+    value: ${{ steps.run.outputs.digest }}
+  output_path:
+    description: Path of the written JSON file.
+    value: ${{ steps.run.outputs.output_path }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        APIFY_TOKEN: ${{ inputs.apify_token }}
+        JOBSITE_KEYWORD: ${{ inputs.keyword }}
+        JOBSITE_LOCATION: ${{ inputs.location }}
+        JOBSITE_SEARCH_URLS: ${{ inputs.search_urls }}
+        JOBSITE_DOMAIN: ${{ inputs.domain }}
+        JOBSITE_MAX_RESULTS: ${{ inputs.max_results }}
+        JOBSITE_TITLE_FILTER: ${{ inputs.title_filter }}
+        JOBSITE_LOCATION_FILTER: ${{ inputs.location_filter }}
+        JOBSITE_EXCLUDE_KEYWORD: ${{ inputs.exclude_keyword }}
+        JOBSITE_WORK_FROM_HOME_ONLY: ${{ inputs.work_from_home_only }}
+        JOBSITE_MIN_SALARY: ${{ inputs.min_salary }}
+        JOBSITE_STATE_DAYS: ${{ inputs.state_days }}
+        JOBSITE_STATE_FILE: ${{ inputs.state_file }}
+      run: |
+        python3 "${{ github.action_path }}/scripts/run_jobsite_jobs.py" \
+          --output "${{ inputs.output_path }}" \
+          --state-file "${{ inputs.state_file }}" \
+          --github-output "$GITHUB_OUTPUT"

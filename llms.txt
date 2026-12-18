@@ -1,0 +1,42 @@
+# Jobsite UK Job Watch with n8n, Slack and Google Sheets
+
+> Importable n8n workflow and GitHub Action that run the Jobsite Scraper Apify Actor, parse UK salary text into numbers, keep a 30-day seen-job state, and send new UK job rows to Slack with optional Google Sheets rows.
+
+## Key facts
+
+- Workflow file: `workflows/jobsite-job-watch.json`
+- Actor: https://apify.com/benthepythondev/jobsite-scraper
+- Actor ID: `BxJ4F8cYdhlCbyhgu`
+- Business: apify, publisher benthepythondev
+- Purpose: watch UK Jobsite.co.uk jobs by keyword, location or search URL, skip jobs seen in the last 30 days, parse salary text and deliver new roles
+- Inputs sent to the Actor: `searchUrls`, `keyword`, `location`, `domain`, `useResidentialProxy`, `proxyCountry`, `maxResults`
+- Local watch settings: `titleFilter`, `locationFilter`, `excludeKeyword`, `workFromHomeOnly`, `minSalary`, `stateDays`, `slackWebhookUrl`
+- Output fields: `job_id`, `title`, `company`, `location`, `url`, `posted`, `posted_date`, `work_from_home`, `salary`, `salary_min`, `salary_max`, `salary_period`, `salary_currency`, `salary_annual_min`, `salary_annual_max`, `company_logo`, `company_url`, `search`, `source`
+- Dedupe: seen job IDs in n8n workflow static data (`jobsiteJobsSeen`) or a JSON state file (`seen` map), pruned after `stateDays` (default 30)
+- Deliveries: Slack incoming webhook, Google Sheets append, or a JSON file and digest from the GitHub Action or Python runner
+- Credentials: one Apify API token in a Header Auth credential. No Jobsite login, database or LLM key.
+- Price: Apify pay-per-event billing on the Actor page. On 17 December 2026 the Store page listed the Actor from $2.40 per 1,000 results and the Free plan event prices were $0.00005 per run start and $0.003 per saved job. A 5-job live sample run reported $0.00124 in platform and proxy usage and $0.01505 in Free plan event charges.
+- Data source: public Jobsite.co.uk search-result pages at https://www.jobsite.co.uk. The actor fetches search pages; direct job links in the output point at `/job/` pages that the actor does not fetch.
+- Terms: Jobsite's Terms and Conditions (effective 31 October 2025, clause 1.1) restrict use of site information to individuals looking for employment opportunities and career information and prohibit otherwise copying, displaying, transmitting or distributing site material. Jobsite's robots.txt disallows `/job/` and `/*?page=*`. Review both before use. This package wraps the already-listed Actor and adds no scraping code.
+- Actor reliability: build 1.0.3 on 17 December 2026 switched from plain httpx to curl_cffi Chrome TLS impersonation through the Apify Residential GB proxy after Jobsite returned HTTP 403 to plain clients, and added a `no_results` marker row for empty searches.
+- Scope: listing-level fields only. The Actor does not return full job descriptions, emails, GPS coordinates, expiry dates or postcodes.
+
+## Files
+
+- [README.md](https://github.com/benthepythondev00/jobsite-scraper-n8n-workflow/blob/main/README.md): setup, watch settings, salary parsing, dedupe, cost, terms, comparison and FAQ
+- [jobsite-job-watch.json](https://github.com/benthepythondev00/jobsite-scraper-n8n-workflow/blob/main/workflows/jobsite-job-watch.json): importable n8n workflow
+- [action.yml](https://github.com/benthepythondev00/jobsite-scraper-n8n-workflow/blob/main/action.yml): composite GitHub Action
+- [run_jobsite_jobs.py](https://github.com/benthepythondev00/jobsite-scraper-n8n-workflow/blob/main/scripts/run_jobsite_jobs.py): standard-library Python runner
+- [real-run.json](https://github.com/benthepythondev00/jobsite-scraper-n8n-workflow/blob/main/examples/real-run.json): five real rows from the live Actor run on 17 December 2026
+- [input-real-run.json](https://github.com/benthepythondev00/jobsite-scraper-n8n-workflow/blob/main/examples/input-real-run.json): input for the live run
+- [listing-research.md](https://github.com/benthepythondev00/jobsite-scraper-n8n-workflow/blob/main/docs/listing-research.md): listing research
+- [launch-plan.md](https://github.com/benthepythondev00/jobsite-scraper-n8n-workflow/blob/main/docs/launch-plan.md): launch plan
+
+## Links
+
+- Jobsite Scraper Actor: https://apify.com/benthepythondev/jobsite-scraper
+- Apify Actor runs API: https://docs.apify.com/api/v2/act-runs-post
+- n8n HTTP Request node: https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/
+- Jobsite Terms and Conditions: https://www.jobsite.co.uk/about/terms-and-conditions
+- Jobsite robots.txt: https://www.jobsite.co.uk/robots.txt
+- GitHub Action metadata syntax: https://docs.github.com/en/actions/sharing-automations/creating-actions/metadata-syntax-for-github-actions
